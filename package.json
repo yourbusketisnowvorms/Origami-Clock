@@ -1,0 +1,57 @@
+{
+  "name": "origami_clock",
+  "author": "yourbusketisnowvorms",
+  "version": "1.0.0",
+  "keywords": [
+    "pebble-app"
+  ],
+  "private": true,
+  "dependencies": {
+    "@rebble/clay": "^1.1.0"
+  },
+  "pebble": {
+    "displayName": "Origami Clock",
+    "uuid": "f0572c9b-aaa9-440a-8367-81ba63f26e50",
+    "sdkVersion": "3",
+    "enableMultiJS": true,
+    "targetPlatforms": [
+      "gabbro"
+    ],
+    "capabilities": [
+      "configurable"
+    ],
+    "watchapp": {
+      "watchface": true
+    },
+    "usesPermissions": [
+      "Location"
+    ],
+    "messageKeys": [
+      "BackgroundColor",
+      "ShadowColor",
+      "FoldLitColor",
+      "FoldShadowColor",
+      "ActiveLitColor",
+      "ActiveShadowColor",
+      "HourLitColor",
+      "HourShadowColor",
+      "CreaseColor",
+      "AccentColor",
+      "RimTicksStyle",
+      "ShowMinuteTab",
+      "CenterDisplay",
+      "HourHandMotion",
+      "HourAnimEnabled",
+      "MinuteFoldAnimEnabled",
+      "StageSnapAnimEnabled",
+      "SolarLightingMode",
+      "LocationLat",
+      "LocationLon",
+      "TimeMode",
+      "DateDisplay"
+    ],
+    "resources": {
+      "media": []
+    }
+  }
+}
