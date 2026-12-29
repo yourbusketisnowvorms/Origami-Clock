@@ -1,6 +1,6 @@
 # Origami Clock
 
-An original Pebble watchface targeting **gabbro** (Pebble Round 2, 260×260 64-color circular display). Time is expressed through a single crisp two-sided sheet of paper that physically folds, floats above painted dial markings, casts real Sun and Moon shadows, and unfolds every hour using pure integer math (zero floating point).
+An original geometric origami Pebble watchface targeting **gabbro** (Pebble Round 2, 260×260 64-color circular display).
 
 **RePebble App Store:** https://apps.rePebble.com/b523c3ea6da64a4086be4de0
 
@@ -17,28 +17,18 @@ An original Pebble watchface targeting **gabbro** (Pebble Round 2, 260×260 64-c
 ## How to Read It
 
 - **Hour:** The flush-clipped **accent corner tip** points directly toward the current hour notch on the rim.
-- **Minute (by silhouette):**
-  - **`:00`** — Flat square diamond
-  - **`:01 → :20`** — Right wing corner folds inward flush to the center spine
-  - **`:20 → :40`** — Left wing corner folds inward to form a symmetric paper-airplane dart
-  - **`:40 → :59`** — Bottom tail folds upward over both wings, landing flush on the wing edge at `:59`, then unfolds flat and rotates 30° to the next hour at `:00`
+- **Minute (by fold):** `:00` flat square diamond → `:01–:20` right wing folds inward to the center spine → `:20–:40` left wing folds inward to form a dart → `:40–:59` bottom tail folds up over both wings, then unfolds and rotates 30° at `:00`.
 - **Minute (exact):** Follow the folded triangular **rim tab** floating around the outer perimeter at `minute × 6°`.
 
 ## Features
 
-- **Pure-integer 1/16-px AA vector renderer** (`src/c/raster.c`): Single-pass convex polygon rasterizer with `memset()` interior fast path, exact capsule-culled crease lines, hue-preserving in-place flap self-shadows, floating dial cast shadows that preserve painted markings underneath, and compact vector glyphs (`0–9`, uppercase `A–Y`, `:`, `/`) with zero bundled fonts.
-- **Painted-dial depth & smart 6/12 o'clock readouts** (`src/c/origami_render.c`): Rim ticks, minute dots, and optional time/date readouts sit flat on the mat beneath floating shadows and paper. Enable Hour numeral or `H:MM` (12h/24h) and/or Date (`Day`, `Weekday`, `Month`, `M/D`, `D/M`, `Weekday + Day`, `Month + Day`, `Full`) — they replace the `6` or `12` o'clock tick directly, hide overlapping `Marked` dots, tint with the active-hour accent when current, and automatically flip or stack at the opposite pole when the paper or minute tab crosses them.
-- **Toggleable animations** (automatically skipped during Quiet Time):
-  - Top-of-hour unfold & 30° rotation (`:00`, 850 ms)
-  - Per-minute crease & rim-tab slide (260 ms)
-  - Stage lock-in bounce (`:20` & `:40`, 480 ms)
-- **Real Sun & Moon lighting, phases & eclipses** (`src/c/solar.c`):
-  - Pure-integer compact Meeus ephemeris for instantaneous Sun and topocentric Moon ENU position, lunar phase illumination, chord-based lunar eclipse darkening, and observer-local solar eclipse detection (`Location` permission, 6-hour phone cache, `0.01°` movement threshold, per-minute RAM cache).
-  - Shadows assume the watch lies flat with **12 o'clock facing North**: cast shadow length follows `h × cot(altitude)` (capped at `22 px`) and vanishes directly overhead. Polar day, polar night, and Southern Hemisphere noon shadows behave naturally.
-  - At night in `Full day–night dimming`, light and shadows switch to the real Moon when above the horizon, paper brightness scales with lunar illumination (full/gibbous moons show full-bright paper casting crisp shadows on a dark slate mat), rim ticks flip to white, and the active hour accent flips to yellow. Contrast guards keep shadows and creases distinct across 64-color dimming steps.
-- **Clay settings & live 24-hour preview** (`src/pkjs/config.js`, `src/pkjs/custom-clay.js`):
-  - Organized into **Palette Presets**, **Display & Readouts**, **Lighting**, **Motion & Animations**, and **Paper & Crease Colors**, with conditional visibility for dependent controls.
-  - 3 one-tap 64-color presets (**Washi & Indigo**, **Nocturne Jade**, **Terracotta Cream**) plus 10 individual 64-color pickers and an ES5 HTML5 Canvas 24-hour preview.
+- **Envelope Fold & Animations:** Single two-sided paper form with 3 toggleable animations — top-of-hour unfold & 30° rotation (`:00`, 850 ms), per-minute crease & rim-tab slide (260 ms), and stage lock-in bounce (`:20` & `:40`, 480 ms) — automatically paused during Quiet Time.
+- **Dial & Readouts:** Minimal (12 notches), None, or Marked (12 + 60 dots, default) rim ticks; optional floating minute tab; step or smooth hour tip motion; and optional **Time** (`Hour` or `H:MM`, 12-hour/24-hour) and **Date** (`Day`, `Weekday`, `Month`, `Weekday + Day` default, `Month + Day`, `M/D`, `D/M`, or `Full`) readouts replacing the 6 / 12 o'clock ticks and automatically flipping or stacking to avoid the paper and minute tab.
+- **100% Vector Rendering:** Pure-integer 1/16-px anti-aliasing with zero bundled fonts — single-pass convex polygon fills, capsule-culled crease lines, hue-preserving flap self-shadows, floating dial cast shadows that preserve painted markings underneath, and compact vector glyphs (`0–9`, `A–Y`, `:`, `/`).
+- **Sun & Moon Lighting:** Compact pure-integer Meeus ephemeris computes Sun and topocentric Moon ENU position, lunar phase illumination, lunar eclipse darkening, and observer-local solar eclipse darkening. Watch-flat North-up cast shadows follow `h × cot(altitude)` (capped at `22 px`, zero overhead), handling polar day/night and the Southern Hemisphere naturally. At night in **Full day–night dimming**, lighting switches to the Moon, paper brightness scales with lunar illumination, rim ticks and 60-minute dots flip to white, and the active hour accent flips to yellow with contrast guards across all 64-color dimming steps.
+- **Colors:** 3 one-tap 64-color presets (**Washi & Indigo**, **Nocturne Jade**, **Terracotta Cream**) plus 10 independent 64-color pickers.
+- **Updates & Battery:** `MINUTE_UNIT` ticks only, per-minute RAM sky cache (zero flash wear), 6-hour phone location caching with `0.01°` drift threshold, and Quiet Time animation pause.
+- **Live Preview:** Built-in Clay config preview rendered in real time with 24-hour time scrubber, Fold button, and dynamic visibility rules.
 
 ## Building & Running
 
@@ -60,15 +50,15 @@ pebble install --phone <ip>
 ## Project Layout
 
 ```
-src/c/app_state.h        Shared constants, settings struct, integer math helpers
-src/c/origami_clock.c    Window lifecycle, MINUTE_UNIT ticks, animation scheduler, Quiet Time guard
-src/c/origami_render.c/.h Envelope Fold geometry, sky lighting, rim readouts, layered drawing
-src/c/raster.c/.h        Pure-integer AA polygon, shadow, line, disc, and vector-text renderer
-src/c/settings.c/.h      Table-driven persistent settings (schema-versioned) and AppMessage inbox
-src/c/solar.c/.h         Pure-integer Sun + Moon ephemeris, lunar phase, and eclipse calculations
-src/pkjs/index.js        Clay bootstrap and cached geolocation sender
-src/pkjs/config.js       Clay configuration schema
-src/pkjs/custom-clay.js  Dynamic visibility and ES5 HTML5 Canvas 24-hour live preview
-package.json             Project metadata, UUID, messageKeys
-wscript                  Build rules
+src/c/app_state.h         Shared constants, types, settings struct, and integer math helpers
+src/c/origami_clock.c     Window lifecycle, MINUTE_UNIT ticks, animation scheduler, and Quiet Time guard
+src/c/origami_render.c/.h Envelope Fold geometry, sky lighting, rim readouts, and layered drawing
+src/c/raster.c/.h         Pure-integer 1/16-px AA polygon, shadow, line, disc, and vector-text renderer
+src/c/settings.c/.h       Schema-versioned persistent settings and AppMessage inbox handler
+src/c/solar.c/.h          Pure-integer Sun + Moon ephemeris, lunar phase, and eclipse calculations
+src/pkjs/index.js         PebbleKit JS entry point, Clay integration, and location throttling
+src/pkjs/config.js        Clay settings schema
+src/pkjs/custom-clay.js   Dynamic visibility rules and live ES5 HTML5 canvas preview
+package.json              Project metadata, UUID, platforms, permissions, and messageKeys
+wscript                   Build rules
 ```
