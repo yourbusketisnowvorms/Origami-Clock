@@ -444,6 +444,7 @@ module.exports = function(minified) {
 
     var needContrast = (sv.crease === sv.bg) || (hexBrightness(sv.bg) <= 3 && hexBrightness(sv.crease) <= 3);
     sv.uiInk = nightWhiteTicks ? '#FFFFFF' : (needContrast ? sv.backLt : sv.crease);
+    sv.dotInk = nightWhiteTicks ? '#FFFFFF' : sv.shadow;
     sv.tabDark = needContrast ? sv.backSh : sv.crease;
     return sv;
   }
@@ -886,7 +887,7 @@ module.exports = function(minified) {
             if (dotCovered(lblTime, mdx, mdy) || dotCovered(lblDate, mdx, mdy)) { continue; }
             ctx.beginPath();
             ctx.arc(mp.x, mp.y, 1.1, 0, Math.PI * 2);
-            ctx.fillStyle = sv.shadow;
+            ctx.fillStyle = sv.dotInk;
             ctx.fill();
           }
         }

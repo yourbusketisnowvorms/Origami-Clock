@@ -282,7 +282,7 @@ static void compute_fold_layers(int32_t fold_t, FoldLayer *out_base,
 
 typedef struct {
   GColor8 bg, shadow, front_lt, front_sh, back_lt, back_sh;
-  GColor8 hour_lt, hour_sh, crease, accent, ui_ink, tab_dark;
+  GColor8 hour_lt, hour_sh, crease, accent, ui_ink, dot_ink, tab_dark;
   int32_t sh_dx, sh_dy, sun_x, sun_y;
 } SolarVisuals;
 
@@ -456,6 +456,7 @@ static void compute_solar_lighting(const struct tm *t, SolarVisuals *out) {
   bool dark_crease = ((out->crease.r + out->crease.g + out->crease.b) <= 3);
   bool need_contrast = gcolor_equal(out->crease, out->bg) || (dark_bg && dark_crease);
   out->ui_ink   = night_white_ticks ? GColorWhite : (need_contrast ? out->back_lt : out->crease);
+  out->dot_ink  = night_white_ticks ? GColorWhite : out->shadow;
   out->tab_dark = need_contrast ? out->back_sh : out->crease;
 }
 
@@ -835,7 +836,7 @@ void origami_render_frame(GContext *ctx, GRect bounds, const struct tm *t,
         if (rim_label_covers_dot(&lbl_time, dx, dy) || rim_label_covers_dot(&lbl_date, dx, dy)) {
           continue;
         }
-        fb_fill_circle_aa(fb, fb_bounds, is_8bit, s_dot_x[di], s_dot_y[di], 18, sv.shadow);
+        fb_fill_circle_aa(fb, fb_bounds, is_8bit, s_dot_x[di], s_dot_y[di], 18, sv.dot_ink);
       }
     }
     for (int i = 0; i < 12; i++) {
