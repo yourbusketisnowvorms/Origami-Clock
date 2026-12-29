@@ -48,7 +48,7 @@ module.exports = [
       {
         "type": "select",
         "messageKey": "RimTicksStyle",
-        "defaultValue": "0",
+        "defaultValue": "2",
         "label": "Rim Anchor Ticks",
         "options": [
           { "label": "Minimal (12 notches)", "value": "0" },
@@ -86,7 +86,7 @@ module.exports = [
       {
         "type": "select",
         "messageKey": "DateDisplay",
-        "defaultValue": "0",
+        "defaultValue": "2",
         "label": "Date Readout (6 / 12 o'clock)",
         "options": [
           { "label": "None", "value": "0" },

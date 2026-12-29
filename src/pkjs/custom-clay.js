@@ -642,11 +642,11 @@ module.exports = function(minified) {
         var key = colorKeys[k];
         st[key] = intToCssHex(items[key] ? items[key].get() : d[key], d[key]);
       }
-      st.rimTicks = uiItems.rimTicks ? parseInt(uiItems.rimTicks.get(), 10) : 0;
+      st.rimTicks = uiItems.rimTicks ? parseInt(uiItems.rimTicks.get(), 10) : 2;
       st.minTab = uiItems.minTab ? !!uiItems.minTab.get() : true;
       st.centerDisp = uiItems.centerDisp ? parseInt(uiItems.centerDisp.get(), 10) : 0;
       st.timeMode = uiItems.timeMode ? parseInt(uiItems.timeMode.get(), 10) : 0;
-      st.dateDisp = uiItems.dateDisp ? parseInt(uiItems.dateDisp.get(), 10) : 0;
+      st.dateDisp = uiItems.dateDisp ? parseInt(uiItems.dateDisp.get(), 10) : 2;
       st.hourMotion = uiItems.hourMotion ? parseInt(uiItems.hourMotion.get(), 10) : 0;
       st.hourAnim = uiItems.hourAnim ? !!uiItems.hourAnim.get() : true;
       st.minAnim = uiItems.minAnim ? !!uiItems.minAnim.get() : true;

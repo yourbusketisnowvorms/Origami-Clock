@@ -38,7 +38,7 @@ static void default_settings(void) {
   g_settings.hour_shadow_color        = GColorFromHEX(0xAA0000);     // 0xAA0000 vermilion tip shadow
   g_settings.crease_color             = GColorFromHEX(0x000055);     // 0x000055 deep indigo crease ink
   g_settings.accent_color             = GColorFromHEX(0xAA0000);     // 0xAA0000 vermilion accent tick
-  g_settings.rim_ticks_style          = RIM_TICKS_MINIMAL;
+  g_settings.rim_ticks_style          = RIM_TICKS_MARKED;
   g_settings.show_minute_tab          = 1;
   g_settings.center_display           = CENTER_DISPLAY_NONE;
   g_settings.hour_motion              = HOUR_MOTION_STEP;
@@ -50,7 +50,7 @@ static void default_settings(void) {
   g_settings.lat_e4                   = 0;
   g_settings.lon_e4                   = 0;
   g_settings.time_mode                = TIME_MODE_12H;
-  g_settings.date_display             = DATE_DISPLAY_NONE;
+  g_settings.date_display             = DATE_DISPLAY_DOW_DAY;
 }
 
 void load_settings(void) {
