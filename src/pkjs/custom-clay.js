@@ -1,6 +1,55 @@
 module.exports = function(minified) {
   var clayConfig = this;
 
+  function ditherRank16(x, y) {
+    var h = (x * 4398 + y * 383) & 0xFFFF;
+    return ((h * 53) & 0xFFFF) >>> 12;
+  }
+
+  var penumbraPatternCache = {};
+  var penumbraCacheHex = null;
+
+  function getPenumbraPattern(ctx, cssHex, thresh) {
+    if (penumbraCacheHex !== cssHex) {
+      penumbraPatternCache = {};
+      penumbraCacheHex = cssHex;
+    }
+    if (!penumbraPatternCache[thresh]) {
+      var n = parseInt(cssHex.replace('#', ''), 16);
+      var cr = (n >> 16) & 255, cg = (n >> 8) & 255, cb = n & 255;
+      var pc = document.createElement('canvas');
+      pc.width = 260; pc.height = 260;
+      var pctx = pc.getContext('2d');
+      var img = pctx.createImageData(260, 260);
+      var data = img.data;
+      for (var y = 0; y < 260; y++) {
+        for (var x = 0; x < 260; x++) {
+          if (ditherRank16(x, y) < thresh) {
+            var idx = (y * 260 + x) * 4;
+            data[idx] = cr; data[idx + 1] = cg; data[idx + 2] = cb; data[idx + 3] = 255;
+          }
+        }
+      }
+      pctx.putImageData(img, 0, 0);
+      penumbraPatternCache[thresh] = ctx.createPattern(pc, 'no-repeat');
+    }
+    return penumbraPatternCache[thresh];
+  }
+
+  var PENUMBRA_THRESH = [4, 8, 12];
+
+  function drawSoftShadowRings(ctx, dx, dy, div, minStep, maxStep, color, drawFn) {
+    var len = Math.sqrt(dx * dx + dy * dy);
+    if (len <= 0.05) { return; }
+    var step = clamp(len / div, minStep, maxStep);
+    var ux = (dx / len) * step;
+    var uy = (dy / len) * step;
+    var r;
+    for (r = 3; r >= 1; r--) {
+      drawFn(dx + ux * r, dy + uy * r, getPenumbraPattern(ctx, color, PENUMBRA_THRESH[3 - r]));
+    }
+  }
+
   var PRESETS = {
     washi: {
       BackgroundColor:   0xFFFFFF,
@@ -622,7 +671,8 @@ module.exports = function(minified) {
       hourAnim: clayConfig.getItemByMessageKey('HourAnimEnabled'),
       minAnim: clayConfig.getItemByMessageKey('MinuteFoldAnimEnabled'),
       stageAnim: clayConfig.getItemByMessageKey('StageSnapAnimEnabled'),
-      solarMode: clayConfig.getItemByMessageKey('SolarLightingMode')
+      solarMode: clayConfig.getItemByMessageKey('SolarLightingMode'),
+      softShadows: clayConfig.getItemByMessageKey('SoftShadows')
     };
 
     var animStart = 0;
@@ -652,6 +702,7 @@ module.exports = function(minified) {
       st.minAnim = uiItems.minAnim ? !!uiItems.minAnim.get() : true;
       st.stageAnim = uiItems.stageAnim ? !!uiItems.stageAnim.get() : true;
       st.solarMode = uiItems.solarMode ? parseInt(uiItems.solarMode.get(), 10) : 3;
+      st.softShadows = uiItems.softShadows ? !!uiItems.softShadows.get() : false;
       return st;
     }
 
@@ -917,6 +968,11 @@ module.exports = function(minified) {
         ctx.save();
         ctx.globalCompositeOperation = shOp;
         if (shOp === 'source-over') { ctx.globalAlpha = 0.5; }
+        if (st.softShadows) {
+          drawSoftShadowRings(ctx, sv.shDx, sv.shDy, 6, 0.75, 2.0, sv.shadow, function(ox, oy, pat) {
+            fillPoly(ctx, layers.base.poly, cx, cy, sinA, cosA, pose.scale, ox, oy, pat);
+          });
+        }
         fillPoly(ctx, layers.base.poly, cx, cy, sinA, cosA, pose.scale, sv.shDx, sv.shDy, sv.shadow);
         ctx.restore();
       }
@@ -974,6 +1030,13 @@ module.exports = function(minified) {
             ctx.save();
             ctx.globalCompositeOperation = shOp;
             if (shOp === 'source-over') { ctx.globalAlpha = 0.5; }
+            if (st.softShadows) {
+              drawSoftShadowRings(ctx, tshX, tshY, 4, 0.5, 1.0, sv.shadow, function(ox, oy, pat) {
+                var tOff = function(p) { return { x: p.x + ox, y: p.y + oy }; };
+                fillTri(ctx, tOff(mTip), tOff(mBL), tOff(mMid), pat);
+                fillTri(ctx, tOff(mTip), tOff(mMid), tOff(mBR), pat);
+              });
+            }
             fillTri(ctx, sOff(mTip), sOff(mBL), sOff(mMid), sv.shadow);
             fillTri(ctx, sOff(mTip), sOff(mMid), sOff(mBR), sv.shadow);
             ctx.restore();
@@ -1033,8 +1096,26 @@ module.exports = function(minified) {
           if (items[key]) { items[key].set(preset[key]); }
         }
         applyingPreset = false;
+        syncVisibility();
         render(-1);
       });
+    }
+
+    function detectPreset() {
+      var name, k, match, pr, key, curHex, pHex;
+      for (name in PRESETS) {
+        if (!PRESETS.hasOwnProperty(name)) { continue; }
+        pr = PRESETS[name];
+        match = true;
+        for (k = 0; k < colorKeys.length; k++) {
+          key = colorKeys[k];
+          curHex = intToCssHex(items[key] ? items[key].get() : pr[key], pr[key]);
+          pHex = intToCssHex(pr[key], pr[key]);
+          if (curHex !== pHex) { match = false; break; }
+        }
+        if (match) { return name; }
+      }
+      return 'custom';
     }
 
     var j;
@@ -1042,25 +1123,38 @@ module.exports = function(minified) {
       (function(it) {
         if (!it) { return; }
         it.on('change', function() {
-          if (!applyingPreset && presetItem && presetItem.get() !== 'custom') {
-            presetItem.set('custom');
+          if (!applyingPreset && presetItem) {
+            applyingPreset = true;
+            presetItem.set(detectPreset());
+            applyingPreset = false;
           }
+          syncVisibility();
           render(-1);
         });
       })(items[colorKeys[j]]);
     }
 
     function syncVisibility() {
-      if (!uiItems.timeMode) { return; }
-      var showTimeMode = uiItems.centerDisp && parseInt(uiItems.centerDisp.get(), 10) !== 0;
-      if (showTimeMode && uiItems.timeMode.show) {
-        uiItems.timeMode.show();
-      } else if (!showTimeMode && uiItems.timeMode.hide) {
-        uiItems.timeMode.hide();
+      if (uiItems.timeMode) {
+        var showTimeMode = uiItems.centerDisp && parseInt(uiItems.centerDisp.get(), 10) !== 0;
+        if (showTimeMode && uiItems.timeMode.show) {
+          uiItems.timeMode.show();
+        } else if (!showTimeMode && uiItems.timeMode.hide) {
+          uiItems.timeMode.hide();
+        }
+      }
+      if (uiItems.softShadows) {
+        var bg = intToCssHex(items.BackgroundColor ? items.BackgroundColor.get() : PRESETS.washi.BackgroundColor, PRESETS.washi.BackgroundColor);
+        var sh = intToCssHex(items.ShadowColor ? items.ShadowColor.get() : PRESETS.washi.ShadowColor, PRESETS.washi.ShadowColor);
+        if (bg !== sh && uiItems.softShadows.show) {
+          uiItems.softShadows.show();
+        } else if (bg === sh && uiItems.softShadows.hide) {
+          uiItems.softShadows.hide();
+        }
       }
     }
 
-    var uiKeys = ['rimTicks', 'minTab', 'centerDisp', 'timeMode', 'dateDisp', 'hourMotion', 'hourAnim', 'minAnim', 'stageAnim', 'solarMode'];
+    var uiKeys = ['rimTicks', 'minTab', 'centerDisp', 'timeMode', 'dateDisp', 'hourMotion', 'hourAnim', 'minAnim', 'stageAnim', 'solarMode', 'softShadows'];
     for (j = 0; j < uiKeys.length; j++) {
       if (uiItems[uiKeys[j]]) {
         uiItems[uiKeys[j]].on('change', function() {
@@ -1097,6 +1191,11 @@ module.exports = function(minified) {
     }
     if (playBtn) { playBtn.addEventListener('click', triggerFold); }
 
+    if (presetItem) {
+      applyingPreset = true;
+      presetItem.set(detectPreset());
+      applyingPreset = false;
+    }
     syncVisibility();
     render(-1);
   });

@@ -32,7 +32,7 @@ static void anim_stopped_proc(Animation *animation, bool finished, void *context
   s_anim.type = ORIGAMI_ANIM_NONE;
   s_anim.anim_progress = 0;
   s_cur_anim = NULL;
-  if (s_canvas_layer) {
+  if (finished && s_canvas_layer) {
     layer_mark_dirty(s_canvas_layer);
   }
 }

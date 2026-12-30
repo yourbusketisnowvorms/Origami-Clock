@@ -91,48 +91,64 @@ typedef enum {
   POLY_MODE_SHADOW = 2,
 } PolyMode;
 
-static inline uint8_t shade_pixel_argb(uint8_t dst_argb, GColor8 bg, GColor8 color, PolyMode mode) {
+// Jimenez Interleaved Gradient Noise (pure integer 16-bit, zero float, zero table).
+static inline uint8_t dither_rank16(int32_t x, int32_t y) {
+  uint32_t h = (uint32_t)(x * 4398 + y * 383) & 0xFFFFU;
+  return (uint8_t)(((h * 53U) & 0xFFFFU) >> 12);
+}
+
+static inline uint8_t shade_pixel_argb(uint8_t dst_argb, int32_t x, int32_t y,
+                                       GColor8 bg, GColor8 color, PolyMode mode, uint8_t dither_thresh) {
+  if (mode == POLY_MODE_SHADOW && dither_thresh < 16 && dither_rank16(x, y) >= dither_thresh) {
+    return dst_argb;
+  }
   GColor8 dst = { .argb = dst_argb };
-  if (mode == POLY_MODE_SHADOW && dst.argb == bg.argb) {
+  if (mode == POLY_MODE_SHADOW && (dst.argb == bg.argb || dst.argb == color.argb)) {
     return color.argb;
   }
   return dim_gcolor(dst, 1, true).argb;
 }
 
-static void eval_poly_aa_pixel(GBitmapDataRowInfo row_info, int32_t x,
+static void eval_poly_aa_pixel(GBitmapDataRowInfo row_info, int32_t x, int32_t y,
                                const EdgeEq *edges, const int32_t *vals, int active,
-                               GColor8 bg, GColor8 color, bool is_8bit, PolyMode mode) {
+                               GColor8 bg, GColor8 color, bool is_8bit, PolyMode mode, uint8_t dither_thresh) {
   int32_t cov = 16;
   for (int e = 0; e < active; e++) {
     int32_t v = vals[e];
     int32_t hb = edges[e].half_band;
     if (v <= -hb) return;
     if (v < hb) {
-      int32_t ce = (int32_t)(((uint32_t)(v + hb) * edges[e].inv_len_q16) >> 16);
+      int32_t ce = (int32_t)((((uint32_t)(v + hb) * edges[e].inv_len_q16) + 32768U) >> 16);
       if (ce < cov) cov = ce;
     }
   }
   if (cov <= 0) return;
   if (mode != POLY_MODE_FILL && is_8bit) {
     GColor8 dst = { .argb = row_info.data[x] };
-    GColor8 tgt = { .argb = shade_pixel_argb(dst.argb, bg, color, mode) };
-    row_info.data[x] = (cov >= 16) ? tgt.argb : blend_gcolor8(dst, tgt, cov).argb;
+    if (mode == POLY_MODE_SHADOW && dither_thresh < 16) {
+      if (cov >= 8) {
+        row_info.data[x] = shade_pixel_argb(dst.argb, x, y, bg, color, mode, dither_thresh);
+      }
+    } else {
+      GColor8 tgt = { .argb = shade_pixel_argb(dst.argb, x, y, bg, color, mode, dither_thresh) };
+      row_info.data[x] = (cov >= 16) ? tgt.argb : blend_gcolor8(dst, tgt, cov).argb;
+    }
   } else {
     put_pixel_aa(row_info, x, color, cov, is_8bit);
   }
 }
 
-static void fill_poly_aa_span(GBitmapDataRowInfo row_info, int32_t x_from, int32_t x_to,
+static void fill_poly_aa_span(GBitmapDataRowInfo row_info, int32_t x_from, int32_t x_to, int32_t y,
                               int32_t *v_cur_x, const EdgeEq *edges, int32_t *vals,
                               const int32_t *steps, int active,
-                              GColor8 bg, GColor8 color, bool is_8bit, PolyMode mode) {
+                              GColor8 bg, GColor8 color, bool is_8bit, PolyMode mode, uint8_t dither_thresh) {
   if (x_from > x_to) return;
   int32_t dx = x_from - *v_cur_x;
   if (dx != 0) {
     for (int e = 0; e < active; e++) vals[e] += dx * steps[e];
   }
   for (int32_t x = x_from; x <= x_to; x++) {
-    eval_poly_aa_pixel(row_info, x, edges, vals, active, bg, color, is_8bit, mode);
+    eval_poly_aa_pixel(row_info, x, y, edges, vals, active, bg, color, is_8bit, mode, dither_thresh);
     for (int e = 0; e < active; e++) vals[e] += steps[e];
   }
   *v_cur_x = x_to + 1;
@@ -140,7 +156,7 @@ static void fill_poly_aa_span(GBitmapDataRowInfo row_info, int32_t x_from, int32
 
 static void rasterize_convex_poly_aa(GBitmap *fb, GRect fb_bounds, bool is_8bit,
                                      const int32_t *xs_fp, const int32_t *ys_fp, int n,
-                                     GColor8 bg, GColor8 color, PolyMode mode) {
+                                     GColor8 bg, GColor8 color, PolyMode mode, uint8_t dither_thresh) {
   if (n < 3 || n > 12) return;
 
   int64_t area2 = 0;
@@ -219,20 +235,20 @@ static void rasterize_convex_poly_aa(GBitmap *fb, GRect fb_bounds, bool is_8bit,
 
     int32_t v_cur_x = rx0;
     if (is_8bit && !row_has_partial && in_lo <= in_hi) {
-      fill_poly_aa_span(row_info, span_lo, min_i32(span_hi, in_lo - 1),
-                        &v_cur_x, edges, vals, steps, active, bg, color, true, mode);
+      fill_poly_aa_span(row_info, span_lo, min_i32(span_hi, in_lo - 1), y,
+                        &v_cur_x, edges, vals, steps, active, bg, color, true, mode, dither_thresh);
       if (mode != POLY_MODE_FILL) {
         for (int32_t x = in_lo; x <= in_hi; x++) {
-          row_info.data[x] = shade_pixel_argb(row_info.data[x], bg, color, mode);
+          row_info.data[x] = shade_pixel_argb(row_info.data[x], x, y, bg, color, mode, dither_thresh);
         }
       } else {
         memset(row_info.data + in_lo, color.argb, (size_t)(in_hi - in_lo + 1));
       }
-      fill_poly_aa_span(row_info, max_i32(span_lo, in_hi + 1), span_hi,
-                        &v_cur_x, edges, vals, steps, active, bg, color, true, mode);
+      fill_poly_aa_span(row_info, max_i32(span_lo, in_hi + 1), span_hi, y,
+                        &v_cur_x, edges, vals, steps, active, bg, color, true, mode, dither_thresh);
     } else {
-      fill_poly_aa_span(row_info, span_lo, span_hi,
-                        &v_cur_x, edges, vals, steps, active, bg, color, is_8bit, mode);
+      fill_poly_aa_span(row_info, span_lo, span_hi, y,
+                        &v_cur_x, edges, vals, steps, active, bg, color, is_8bit, mode, dither_thresh);
     }
   }
 }
@@ -240,18 +256,25 @@ static void rasterize_convex_poly_aa(GBitmap *fb, GRect fb_bounds, bool is_8bit,
 void fb_fill_convex_poly_aa(GBitmap *fb, GRect fb_bounds, bool is_8bit,
                             const int32_t *xs_fp, const int32_t *ys_fp, int n,
                             GColor8 color) {
-  rasterize_convex_poly_aa(fb, fb_bounds, is_8bit, xs_fp, ys_fp, n, GColorBlack, color, POLY_MODE_FILL);
+  rasterize_convex_poly_aa(fb, fb_bounds, is_8bit, xs_fp, ys_fp, n, GColorBlack, color, POLY_MODE_FILL, 16);
 }
 
 void fb_darken_convex_poly_aa(GBitmap *fb, GRect fb_bounds, bool is_8bit,
                               const int32_t *xs_fp, const int32_t *ys_fp, int n) {
-  rasterize_convex_poly_aa(fb, fb_bounds, is_8bit, xs_fp, ys_fp, n, GColorBlack, GColorBlack, POLY_MODE_DARKEN);
+  rasterize_convex_poly_aa(fb, fb_bounds, is_8bit, xs_fp, ys_fp, n, GColorBlack, GColorBlack, POLY_MODE_DARKEN, 16);
 }
 
 void fb_fill_shadow_poly_aa(GBitmap *fb, GRect fb_bounds, bool is_8bit,
                             const int32_t *xs_fp, const int32_t *ys_fp, int n,
                             GColor8 bg_color, GColor8 shadow_color) {
-  rasterize_convex_poly_aa(fb, fb_bounds, is_8bit, xs_fp, ys_fp, n, bg_color, shadow_color, POLY_MODE_SHADOW);
+  rasterize_convex_poly_aa(fb, fb_bounds, is_8bit, xs_fp, ys_fp, n, bg_color, shadow_color, POLY_MODE_SHADOW, 16);
+}
+
+void fb_fill_shadow_poly_dither_aa(GBitmap *fb, GRect fb_bounds, bool is_8bit,
+                                   const int32_t *xs_fp, const int32_t *ys_fp, int n,
+                                   GColor8 bg_color, GColor8 shadow_color, uint8_t dither_thresh) {
+  if (dither_thresh == 0) return;
+  rasterize_convex_poly_aa(fb, fb_bounds, is_8bit, xs_fp, ys_fp, n, bg_color, shadow_color, POLY_MODE_SHADOW, dither_thresh);
 }
 
 void fb_draw_line_aa(GBitmap *fb, GRect fb_bounds, bool is_8bit,
@@ -326,7 +349,7 @@ void fb_draw_line_aa(GBitmap *fb, GRect fb_bounds, bool is_8bit,
         if (perp < outer_limit) {
           cov = (perp <= inner_limit)
             ? 16
-            : cov_from_dist((int32_t)(((uint32_t)perp * inv_len_q16) >> 16),
+            : cov_from_dist((int32_t)((((uint32_t)perp * inv_len_q16) + 32768U) >> 16),
                             outer_r, aa_span, span_is_16);
         } else {
           cov = 0;

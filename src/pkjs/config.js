@@ -11,7 +11,7 @@ module.exports = [
       '    style="width:208px;height:208px;border-radius:50%;background:#FFFFFF;' +
       '    box-shadow:0 2px 10px rgba(0,0,0,0.22);display:inline-block;"></canvas>' +
       '  <div style="margin:8px 8px 2px;display:flex;align-items:center;gap:8px;justify-content:center;">' +
-      '    <span id="preview-time-label" style="font-family:monospace;font-size:13px;min-width:44px;">10:25</span>' +
+      '    <span id="preview-time-label" style="font-family:monospace;font-size:13px;min-width:48px;">10:25</span>' +
       '    <input id="preview-time-slider" type="range" min="0" max="1439" value="625" style="flex:1;max-width:170px;">' +
       '    <button id="preview-play-btn" type="button" style="padding:3px 9px;font-size:12px;">Fold</button>' +
       '  </div>' +
@@ -22,37 +22,16 @@ module.exports = [
     "items": [
       {
         "type": "heading",
-        "defaultValue": "Palette Presets"
-      },
-      {
-        "type": "select",
-        "id": "palette-preset",
-        "defaultValue": "washi",
-        "label": "Theme Preset",
-        "options": [
-          { "label": "Washi & Indigo (Default)", "value": "washi" },
-          { "label": "Nocturne Jade", "value": "jade" },
-          { "label": "Terracotta Cream", "value": "terracotta" },
-          { "label": "Custom", "value": "custom" }
-        ]
-      }
-    ]
-  },
-  {
-    "type": "section",
-    "items": [
-      {
-        "type": "heading",
-        "defaultValue": "Display & Readouts"
+        "defaultValue": "Clock & Rim"
       },
       {
         "type": "select",
         "messageKey": "RimTicksStyle",
         "defaultValue": "2",
-        "label": "Rim Anchor Ticks",
+        "label": "Rim Ticks",
         "options": [
-          { "label": "Minimal (12 notches)", "value": "0" },
           { "label": "None", "value": "1" },
+          { "label": "Minimal (12 notches)", "value": "0" },
           { "label": "Marked (12 + 60 dots)", "value": "2" }
         ]
       },
@@ -66,7 +45,8 @@ module.exports = [
         "type": "select",
         "messageKey": "CenterDisplay",
         "defaultValue": "0",
-        "label": "Time Readout (6 / 12 o'clock)",
+        "label": "Time Readout",
+        "description": "Automatically dodges the paper and minute tab between 6 and 12 o'clock.",
         "options": [
           { "label": "None", "value": "0" },
           { "label": "Hour numeral", "value": "1" },
@@ -77,7 +57,7 @@ module.exports = [
         "type": "select",
         "messageKey": "TimeMode",
         "defaultValue": "0",
-        "label": "Time Readout Format",
+        "label": "Time Format",
         "options": [
           { "label": "12-hour", "value": "0" },
           { "label": "24-hour", "value": "1" }
@@ -87,7 +67,7 @@ module.exports = [
         "type": "select",
         "messageKey": "DateDisplay",
         "defaultValue": "2",
-        "label": "Date Readout (6 / 12 o'clock)",
+        "label": "Date Readout",
         "options": [
           { "label": "None", "value": "0" },
           { "label": "Day (29)", "value": "1" },
@@ -107,19 +87,27 @@ module.exports = [
     "items": [
       {
         "type": "heading",
-        "defaultValue": "Lighting"
+        "defaultValue": "Sun & Moon Lighting"
       },
       {
         "type": "select",
         "messageKey": "SolarLightingMode",
         "defaultValue": "3",
-        "label": "Sun & Moon Lighting (uses Location)",
+        "label": "Lighting Mode",
+        "description": "Uses your phone's location to track the Sun, Moon, and eclipses.",
         "options": [
-          { "label": "Full day–night dimming", "value": "3" },
-          { "label": "Low-sun dimming only", "value": "2" },
+          { "label": "Off (static studio light)", "value": "0" },
           { "label": "Long moving shadow & facets only", "value": "1" },
-          { "label": "Off (static studio light)", "value": "0" }
+          { "label": "Low-sun dimming only", "value": "2" },
+          { "label": "Full day–night dimming", "value": "3" }
         ]
+      },
+      {
+        "type": "toggle",
+        "messageKey": "SoftShadows",
+        "defaultValue": false,
+        "label": "Soft Cast Shadows",
+        "description": "Adds a dithered soft outer edge to paper and minute-tab shadows."
       }
     ]
   },
@@ -128,7 +116,7 @@ module.exports = [
     "items": [
       {
         "type": "heading",
-        "defaultValue": "Motion & Animations"
+        "defaultValue": "Motion"
       },
       {
         "type": "select",
@@ -148,15 +136,16 @@ module.exports = [
       },
       {
         "type": "toggle",
-        "messageKey": "MinuteFoldAnimEnabled",
-        "defaultValue": true,
-        "label": "Per-Minute Crease & Tab Slide"
-      },
-      {
-        "type": "toggle",
         "messageKey": "StageSnapAnimEnabled",
         "defaultValue": true,
         "label": "Stage Lock-In Bounce (:20 & :40)"
+      },
+      {
+        "type": "toggle",
+        "messageKey": "MinuteFoldAnimEnabled",
+        "defaultValue": true,
+        "label": "Per-Minute Crease & Tab Slide",
+        "description": "Turn off for longest battery life."
       }
     ]
   },
@@ -165,10 +154,22 @@ module.exports = [
     "items": [
       {
         "type": "heading",
-        "defaultValue": "Paper & Crease Colors"
+        "defaultValue": "Palette"
       },
-      { "type": "color", "messageKey": "BackgroundColor",   "defaultValue": "0xFFFFFF", "label": "Background Mat" },
-      { "type": "color", "messageKey": "ShadowColor",       "defaultValue": "0xAAAAAA", "label": "Drop Shadow" },
+      {
+        "type": "select",
+        "id": "palette-preset",
+        "defaultValue": "washi",
+        "label": "Theme Preset",
+        "options": [
+          { "label": "Washi & Indigo (Default)", "value": "washi" },
+          { "label": "Nocturne Jade", "value": "jade" },
+          { "label": "Terracotta Cream", "value": "terracotta" },
+          { "label": "Custom", "value": "custom" }
+        ]
+      },
+      { "type": "color", "messageKey": "BackgroundColor",   "defaultValue": "0xFFFFFF", "label": "Background" },
+      { "type": "color", "messageKey": "ShadowColor",       "defaultValue": "0xAAAAAA", "label": "Cast Shadow" },
       { "type": "color", "messageKey": "FoldLitColor",      "defaultValue": "0xFFFFFF", "label": "Front Sheet (Lit)" },
       { "type": "color", "messageKey": "FoldShadowColor",   "defaultValue": "0xAAAAAA", "label": "Front Sheet (Shadow)" },
       { "type": "color", "messageKey": "ActiveLitColor",    "defaultValue": "0xAAAAFF", "label": "Inner Lining (Lit)" },

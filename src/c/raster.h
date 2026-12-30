@@ -19,11 +19,17 @@ void fb_darken_convex_poly_aa(GBitmap *fb, GRect fb_bounds, bool is_8bit,
                               const int32_t *xs_fp, const int32_t *ys_fp, int n);
 
 // Cast a floating shadow over the dial: uses `shadow_color` on untouched `bg_color`
-// pixels, and hue-preserving 1-step darkening on painted ticks/numbers so they stay
-// legible underneath the floating shadow.
+// pixels, leaves existing `shadow_color` pixels unchanged (no double-darkening),
+// and applies hue-preserving 1-step darkening on painted ticks/numbers underneath.
 void fb_fill_shadow_poly_aa(GBitmap *fb, GRect fb_bounds, bool is_8bit,
                             const int32_t *xs_fp, const int32_t *ys_fp, int n,
                             GColor8 bg_color, GColor8 shadow_color);
+
+// Same as fb_fill_shadow_poly_aa with pure-integer Interleaved Gradient Noise
+// density `dither_thresh` in [1..16] (4 = 25%, 8 = 50%, 12 = 75%, 16 = solid).
+void fb_fill_shadow_poly_dither_aa(GBitmap *fb, GRect fb_bounds, bool is_8bit,
+                                   const int32_t *xs_fp, const int32_t *ys_fp, int n,
+                                   GColor8 bg_color, GColor8 shadow_color, uint8_t dither_thresh);
 
 // Antialiased line segment (round caps) in 1/16-px fixed-point coordinates.
 void fb_draw_line_aa(GBitmap *fb, GRect fb_bounds, bool is_8bit,

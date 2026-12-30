@@ -82,13 +82,47 @@ static void fill_screen_poly(GBitmap *fb, GRect fb_bounds, bool is_8bit,
   }
 }
 
+// Compute per-ring offset vector (ux, uy) for a capped 3-ring IGN soft shadow penumbra.
+static bool soft_shadow_step(int32_t dx, int32_t dy, int32_t div,
+                             int32_t min_step, int32_t max_step,
+                             int32_t *out_ux, int32_t *out_uy) {
+  uint32_t len = isqrt_u32((uint32_t)(dx * dx + dy * dy));
+  if (len == 0) return false;
+  int32_t step = clamp_i32((int32_t)(len / (uint32_t)div), min_step, max_step);
+  *out_ux = (int32_t)(((int64_t)dx * step) / (int32_t)len);
+  *out_uy = (int32_t)(((int64_t)dy * step) / (int32_t)len);
+  return true;
+}
+
+static const uint8_t k_penumbra_thresh[3] = { 4, 8, 12 }; // 25%, 50%, 75% (outer -> inner)
+
+static void cast_shadow_poly_opt_soft(GBitmap *fb, GRect fb_bounds, bool is_8bit,
+                                      const int32_t *xs, const int32_t *ys, int n,
+                                      int32_t dx, int32_t dy, int32_t div,
+                                      int32_t min_step, int32_t max_step,
+                                      GColor8 bg_color, GColor8 shadow_color) {
+  int32_t ux, uy;
+  if (g_settings.soft_shadows && soft_shadow_step(dx, dy, div, min_step, max_step, &ux, &uy)) {
+    int32_t rxs[MAX_POLY_VERTS], rys[MAX_POLY_VERTS];
+    for (int r = 3; r >= 1; r--) {
+      for (int i = 0; i < n; i++) {
+        rxs[i] = xs[i] + ux * r;
+        rys[i] = ys[i] + uy * r;
+      }
+      fb_fill_shadow_poly_dither_aa(fb, fb_bounds, is_8bit, rxs, rys, n,
+                                    bg_color, shadow_color, k_penumbra_thresh[3 - r]);
+    }
+  }
+  fb_fill_shadow_poly_aa(fb, fb_bounds, is_8bit, xs, ys, n, bg_color, shadow_color);
+}
+
 static void fill_screen_shadow(GBitmap *fb, GRect fb_bounds, bool is_8bit,
                                const PolyFP *p, int32_t ox_fp, int32_t oy_fp,
                                GColor8 bg_color, GColor8 shadow_color) {
   int32_t xs[MAX_POLY_VERTS], ys[MAX_POLY_VERTS];
-  if (extract_poly_coords(p, ox_fp, oy_fp, xs, ys)) {
-    fb_fill_shadow_poly_aa(fb, fb_bounds, is_8bit, xs, ys, p->n, bg_color, shadow_color);
-  }
+  if (!extract_poly_coords(p, ox_fp, oy_fp, xs, ys)) return;
+  cast_shadow_poly_opt_soft(fb, fb_bounds, is_8bit, xs, ys, p->n,
+                            ox_fp, oy_fp, 6, 12, 32, bg_color, shadow_color);
 }
 
 static void stroke_screen_poly(GBitmap *fb, GRect fb_bounds, bool is_8bit,
@@ -930,8 +964,10 @@ void origami_render_frame(GContext *ctx, GRect bounds, const struct tm *t,
         int32_t slys[3] = { tab_ty + tsh_y, tab_bly + tsh_y, tab_my + tsh_y };
         int32_t srxs[3] = { tab_tx + tsh_x, tab_mx + tsh_x, tab_brx + tsh_x };
         int32_t srys[3] = { tab_ty + tsh_y, tab_my + tsh_y, tab_bry + tsh_y };
-        fb_fill_shadow_poly_aa(fb, fb_bounds, is_8bit, slxs, slys, 3, sv.bg, sv.shadow);
-        fb_fill_shadow_poly_aa(fb, fb_bounds, is_8bit, srxs, srys, 3, sv.bg, sv.shadow);
+        cast_shadow_poly_opt_soft(fb, fb_bounds, is_8bit, slxs, slys, 3,
+                                  tsh_x, tsh_y, 4, 8, 16, sv.bg, sv.shadow);
+        cast_shadow_poly_opt_soft(fb, fb_bounds, is_8bit, srxs, srys, 3,
+                                  tsh_x, tsh_y, 4, 8, 16, sv.bg, sv.shadow);
       }
     }
 

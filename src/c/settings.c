@@ -46,6 +46,7 @@ static void default_settings(void) {
   g_settings.minute_fold_anim_enabled = 1;
   g_settings.stage_snap_anim_enabled  = 1;
   g_settings.solar_lighting_mode      = SOLAR_LIGHT_FULL;
+  g_settings.soft_shadows             = 0;
   g_settings.has_location             = 0;
   g_settings.lat_e4                   = 0;
   g_settings.lon_e4                   = 0;
@@ -101,6 +102,7 @@ static const U8Spec k_u8[] = {
   { &MESSAGE_KEY_MinuteFoldAnimEnabled, offsetof(ClaySettings, minute_fold_anim_enabled), 0,                   1,                   1 },
   { &MESSAGE_KEY_StageSnapAnimEnabled,  offsetof(ClaySettings, stage_snap_anim_enabled),  0,                   1,                   1 },
   { &MESSAGE_KEY_SolarLightingMode,     offsetof(ClaySettings, solar_lighting_mode),      SOLAR_LIGHT_OFF,     SOLAR_LIGHT_FULL,    0 },
+  { &MESSAGE_KEY_SoftShadows,           offsetof(ClaySettings, soft_shadows),             0,                   1,                   1 },
   { &MESSAGE_KEY_TimeMode,              offsetof(ClaySettings, time_mode),                TIME_MODE_12H,       TIME_MODE_24H,       0 },
   { &MESSAGE_KEY_DateDisplay,           offsetof(ClaySettings, date_display),             DATE_DISPLAY_NONE,   DATE_DISPLAY_MON,    0 },
 };

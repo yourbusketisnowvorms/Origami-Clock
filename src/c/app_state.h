@@ -5,7 +5,7 @@
 #include <stdint.h>
 
 #define SETTINGS_KEY     1
-#define SETTINGS_VERSION 2
+#define SETTINGS_VERSION 3
 
 // Fixed-point coordinate scale: 1/16 px
 #define FP_SHIFT 4
@@ -82,6 +82,7 @@ typedef struct {
   uint8_t minute_fold_anim_enabled;
   uint8_t stage_snap_anim_enabled;
   uint8_t solar_lighting_mode;
+  uint8_t soft_shadows;
   uint8_t has_location;
   int32_t lat_e4;
   int32_t lon_e4;
